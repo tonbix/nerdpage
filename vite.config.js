@@ -3,7 +3,6 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 export default defineConfig({
 	plugins: [svelte()],
-	publicDir: 'public',
 	build: {
 		outDir: 'dist'
 	}

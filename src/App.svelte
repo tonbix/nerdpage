@@ -55,14 +55,9 @@
 
 	onMount(() => {
 		appState.consumeStartupWarning();
-		appState.initSettings().catch((err) => {
-			console.error("Failed to initialize settings:", err);
-		});
 
 		const handleStorage = (event) => {
-			appState.syncFromStorageEvent(event).catch((err) => {
-				console.error("Failed to sync storage event:", err);
-			});
+			appState.syncFromStorageEvent(event);
 		};
 
 		const handleBeforeUnload = (event) => {

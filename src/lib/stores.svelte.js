@@ -1,10 +1,10 @@
 import {
 	SETTINGS_STORAGE_KEY,
 	clearSettingsOverrides,
-	getInitialSettings,
 	getSettings,
-	parseLocation,
-	saveSettingsOverrides
+	replaceSettingsOverrides,
+	saveSettingsOverrides,
+	validateSettingsDetailed
 } from "./settings.js";
 import {
 	BOOKMARKS_STORAGE_KEY,
@@ -12,9 +12,9 @@ import {
 	clearStoredBookmarks,
 	loadStoredBookmarksWithStatus,
 	normalizeCategoryName,
+	parseImportConfiguration,
 	parseValidHue,
-	saveStoredBookmarks,
-	validateBookmarksConfigDetailed
+	saveStoredBookmarks
 } from "./storage.js";
 import { validateUrl } from "./validateUrl.js";
 
@@ -33,7 +33,7 @@ const initialBookmarksState = loadStoredBookmarksWithStatus();
 
 class AppState {
 	bookmarks = $state(initialBookmarksState.bookmarks);
-	settings = $state(getInitialSettings());
+	settings = $state(getSettings());
 	editMode = $state(false);
 	activeModal = $state(null);
 	toasts = $state([]);
@@ -54,12 +54,7 @@ class AppState {
 		}
 	};
 
-	initSettings = async () => {
-		this.settings = await getSettings();
-		return this.settings;
-	};
-
-	syncFromStorageEvent = async (event) => {
+	syncFromStorageEvent = (event) => {
 		if (!event || !event.key) return;
 
 		if (event.key === BOOKMARKS_STORAGE_KEY) {
@@ -77,68 +72,34 @@ class AppState {
 				this.spawnToast(40, loaded.warning, 8);
 			}
 		} else if (event.key === SETTINGS_STORAGE_KEY) {
-			this.settings = await getSettings();
+			this.settings = getSettings();
 		}
 	};
 
 	updateSettings = (updates = {}) => {
-		const next = {};
-
-		if (updates.username !== undefined) {
-			const username = typeof updates.username === "string" ? updates.username.trim() : "";
-			if (!username) {
-				this.spawnToast(0, "username required");
-				return false;
-			}
-			next.username = username;
+		const validated = validateSettingsDetailed(updates);
+		if (!validated.ok) {
+			this.spawnToast(0, validated.error);
+			return false;
 		}
 
-		if (updates.searchEngine !== undefined) {
-			const cleanEngine = validateUrl(updates.searchEngine);
-			if (!cleanEngine) {
-				this.spawnToast(0, "valid search engine URL required");
-				return false;
-			}
-			next.searchEngine = cleanEngine;
-		}
-
-		if (updates.location !== undefined) {
-			const parsed = parseLocation(updates.location);
-			if (!parsed.ok) {
-				this.spawnToast(0, parsed.error);
-				return false;
-			}
-			next.location = parsed.value;
-		}
-
-		if (updates.dynamicTitleFrames !== undefined) {
-			const frames = Array.isArray(updates.dynamicTitleFrames)
-				? updates.dynamicTitleFrames.map((f) => (typeof f === "string" ? f.trim() : "")).filter(Boolean)
-				: [];
-			if (frames.length === 0) {
-				this.spawnToast(0, "at least one title frame required");
-				return false;
-			}
-			next.dynamicTitleFrames = frames;
-		}
-
-		if (!saveSettingsOverrides(next)) {
+		if (!saveSettingsOverrides(validated.settings)) {
 			this.spawnToast(0, "failed to save settings");
 			return false;
 		}
 
-		this.settings = { ...this.settings, ...next };
+		this.settings = getSettings();
 		this.spawnToast(100, "settings saved");
 		return true;
 	};
 
-	resetSettings = async () => {
+	resetSettings = () => {
 		if (!clearSettingsOverrides()) {
 			this.spawnToast(0, "failed to reset settings");
 			return false;
 		}
 
-		this.settings = await getSettings({ forceRefresh: true });
+		this.settings = getSettings();
 		this.spawnToast(100, "settings reset to defaults");
 		return true;
 	};
@@ -513,7 +474,7 @@ class AppState {
 		return true;
 	};
 
-	importBookmarks = (rawJson) => {
+	importConfiguration = (rawJson) => {
 		let parsed = rawJson;
 		if (typeof rawJson === "string") {
 			try {
@@ -524,24 +485,37 @@ class AppState {
 			}
 		}
 
-		const validation = validateBookmarksConfigDetailed(parsed);
-		if (!validation.ok) {
-			this.spawnToast(0, validation.error || "invalid configuration JSON");
+		const result = parseImportConfiguration(parsed);
+		if (!result.ok) {
+			this.spawnToast(0, result.error || "invalid configuration JSON");
 			return false;
 		}
 
-		if (!persistBookmarks(validation.config)) {
-			this.spawnToast(0, "failed to save configuration");
+		if (result.hasBookmarks && !persistBookmarks(result.bookmarks)) {
+			this.spawnToast(0, "failed to save bookmarks");
 			return false;
 		}
 
-		this.bookmarks = validation.config;
+		if (result.hasSettings && !replaceSettingsOverrides(result.settings)) {
+			this.spawnToast(0, "failed to save settings");
+			return false;
+		}
+
+		if (result.hasBookmarks) {
+			this.bookmarks = result.bookmarks;
+		}
+		if (result.hasSettings) {
+			this.settings = getSettings();
+		}
+
 		this.editMode = false;
 		this.editSnapshot = null;
 		this.configVersion++;
 		this.spawnToast(100, "configuration applied");
 		return true;
 	};
+
+	importBookmarks = (rawJson) => this.importConfiguration(rawJson);
 
 	resetBookmarks = () => {
 		if (!clearStoredBookmarks()) {
@@ -557,7 +531,17 @@ class AppState {
 		return true;
 	};
 
-	exportBookmarksJson = () => JSON.stringify(this.bookmarks, null, 4);
+	exportConfigurationJson = () =>
+		JSON.stringify(
+			{
+				settings: this.settings,
+				bookmarks: this.bookmarks
+			},
+			null,
+			4
+		);
+
+	exportBookmarksJson = () => this.exportConfigurationJson();
 }
 
 export const appState = new AppState();

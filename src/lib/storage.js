@@ -1,4 +1,5 @@
 import { validateUrl } from "./validateUrl.js";
+import { validateSettingsDetailed } from "./settings.js";
 
 export const BOOKMARKS_STORAGE_KEY = "nerdpage-bookmarks";
 export const BOOKMARKS_BACKUP_KEY = "nerdpage-bookmarks-backup";
@@ -8,6 +9,9 @@ export const FORBIDDEN_CATEGORY_KEYS = new Set(["__proto__", "constructor", "pro
 const INTEGER_REGEX = /^-?\d+$/;
 
 const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+const looksLikeLegacyCategory = (value) =>
+	isPlainObject(value) && Array.isArray(value.bookmarks) && parseValidHue(value.hue) !== null;
 
 /**
  * Checks whether a trimmed category name is safe and non-empty.
@@ -45,7 +49,7 @@ export const parseValidHue = (rawHue) => {
  */
 export const validateBookmarksConfigDetailed = (config) => {
 	if (!isPlainObject(config)) {
-		return { ok: false, config: null, error: "configuration must be a JSON object" };
+		return { ok: false, config: null, error: "bookmarks must be a JSON object" };
 	}
 
 	const validConfig = {};
@@ -114,6 +118,113 @@ export const validateBookmarksConfigDetailed = (config) => {
 export const validateBookmarksConfig = (config) => {
 	const result = validateBookmarksConfigDetailed(config);
 	return result.ok ? result.config : null;
+};
+
+/**
+ * Parses either a full configuration bundle (`{ settings?, bookmarks? }`)
+ * or a legacy bookmarks-only dictionary (`{ [catName]: { hue, nsfw?, bookmarks } }`).
+ * @param {unknown} parsed
+ * @returns {{
+ *   ok: true,
+ *   hasSettings: boolean,
+ *   settings: Record<string, unknown> | null,
+ *   hasBookmarks: boolean,
+ *   bookmarks: Record<string, { hue: number, nsfw: boolean, bookmarks: Array<{ name: string, url: string }> }> | null,
+ *   error: null
+ * } | {
+ *   ok: false,
+ *   hasSettings: false,
+ *   settings: null,
+ *   hasBookmarks: false,
+ *   bookmarks: null,
+ *   error: string
+ * }}
+ */
+export const parseImportConfiguration = (parsed) => {
+	if (!isPlainObject(parsed)) {
+		return {
+			ok: false,
+			hasSettings: false,
+			settings: null,
+			hasBookmarks: false,
+			bookmarks: null,
+			error: "configuration must be a JSON object"
+		};
+	}
+
+	const keys = Object.keys(parsed);
+	const isBundleEnvelope =
+		keys.length > 0 &&
+		keys.every((key) => key === "settings" || key === "bookmarks") &&
+		!looksLikeLegacyCategory(parsed.settings) &&
+		!looksLikeLegacyCategory(parsed.bookmarks);
+
+	if (isBundleEnvelope) {
+		let validatedSettings = null;
+		let validatedBookmarks = null;
+		const hasSettings = Object.hasOwn(parsed, "settings");
+		const hasBookmarks = Object.hasOwn(parsed, "bookmarks");
+
+		if (hasSettings) {
+			const settingsCheck = validateSettingsDetailed(parsed.settings);
+			if (!settingsCheck.ok) {
+				return {
+					ok: false,
+					hasSettings: false,
+					settings: null,
+					hasBookmarks: false,
+					bookmarks: null,
+					error: `settings: ${settingsCheck.error}`
+				};
+			}
+			validatedSettings = settingsCheck.settings;
+		}
+
+		if (hasBookmarks) {
+			const bookmarksCheck = validateBookmarksConfigDetailed(parsed.bookmarks);
+			if (!bookmarksCheck.ok) {
+				return {
+					ok: false,
+					hasSettings: false,
+					settings: null,
+					hasBookmarks: false,
+					bookmarks: null,
+					error: bookmarksCheck.error
+				};
+			}
+			validatedBookmarks = bookmarksCheck.config;
+		}
+
+		return {
+			ok: true,
+			hasSettings,
+			settings: validatedSettings,
+			hasBookmarks,
+			bookmarks: validatedBookmarks,
+			error: null
+		};
+	}
+
+	const legacyCheck = validateBookmarksConfigDetailed(parsed);
+	if (!legacyCheck.ok) {
+		return {
+			ok: false,
+			hasSettings: false,
+			settings: null,
+			hasBookmarks: false,
+			bookmarks: null,
+			error: legacyCheck.error
+		};
+	}
+
+	return {
+		ok: true,
+		hasSettings: false,
+		settings: null,
+		hasBookmarks: true,
+		bookmarks: legacyCheck.config,
+		error: null
+	};
 };
 
 /**

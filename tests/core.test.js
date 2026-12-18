@@ -6,6 +6,7 @@ import {
 	BOOKMARKS_BACKUP_KEY,
 	BOOKMARKS_STORAGE_KEY,
 	loadStoredBookmarksWithStatus,
+	parseImportConfiguration,
 	parseValidHue,
 	saveStoredBookmarks,
 	validateBookmarksConfig,
@@ -14,9 +15,10 @@ import {
 import {
 	DEFAULT_SETTINGS,
 	SETTINGS_STORAGE_KEY,
-	getInitialSettings,
+	getSettings,
 	normalizeSettings,
-	parseLocation
+	parseLocation,
+	validateSettingsDetailed
 } from "../src/lib/settings.js";
 
 const createMemoryStorage = () => {
@@ -56,7 +58,7 @@ describe("validateUrl", () => {
 	});
 });
 
-describe("storage validation and recovery", () => {
+describe("storage validation, import bundle, and recovery", () => {
 	beforeEach(() => {
 		globalThis.localStorage.clear();
 	});
@@ -103,6 +105,51 @@ describe("storage validation and recovery", () => {
 		assert.equal(globalThis.localStorage.getItem(BOOKMARKS_STORAGE_KEY), null);
 	});
 
+	it("parses full { settings, bookmarks } bundle and rejects invalid settings in bundle", () => {
+		const bundle = parseImportConfiguration({
+			settings: {
+				username: "neo",
+				location: { lat: 51.5, lon: -0.12 },
+				dynamicTitleFrames: ["frame1"],
+				searchEngine: "https://kagi.com/search?q=%s"
+			},
+			bookmarks: {
+				dev: { hue: 180, nsfw: false, bookmarks: [{ name: "gh", url: "github.com" }] }
+			}
+		});
+		assert.equal(bundle.ok, true);
+		assert.equal(bundle.hasSettings, true);
+		assert.equal(bundle.hasBookmarks, true);
+		assert.equal(bundle.settings.username, "neo");
+		assert.deepEqual(bundle.settings.location, { lat: 51.5, lon: -0.12 });
+		assert.equal(bundle.bookmarks.dev.bookmarks[0].url, "https://github.com/");
+
+		const badBundle = parseImportConfiguration({
+			settings: { searchEngine: "javascript:alert(1)" },
+			bookmarks: {}
+		});
+		assert.equal(badBundle.ok, false);
+		assert.match(badBundle.error, /settings:/);
+	});
+
+	it("keeps backward compatibility for legacy bookmarks-only JSON including category named settings", () => {
+		const legacy = parseImportConfiguration({
+			dev: { hue: 120, bookmarks: [{ name: "git", url: "https://github.com" }] }
+		});
+		assert.equal(legacy.ok, true);
+		assert.equal(legacy.hasSettings, false);
+		assert.equal(legacy.hasBookmarks, true);
+		assert.equal(legacy.bookmarks.dev.hue, 120);
+
+		const legacyNamedSettings = parseImportConfiguration({
+			settings: { hue: 200, bookmarks: [{ name: "router", url: "http://192.168.1.1" }] }
+		});
+		assert.equal(legacyNamedSettings.ok, true);
+		assert.equal(legacyNamedSettings.hasSettings, false);
+		assert.equal(legacyNamedSettings.hasBookmarks, true);
+		assert.equal(legacyNamedSettings.bookmarks.settings.hue, 200);
+	});
+
 	it("salvages valid bookmarks and backs up raw data if localStorage is partially damaged", () => {
 		const damaged = JSON.stringify({
 			good: {
@@ -145,7 +192,7 @@ describe("settings validation and normalization", () => {
 		assert.equal(parseLocation({ lat: "abc", lon: "10" }).ok, false);
 	});
 
-	it("sanitizes untrusted settings overrides from localStorage", () => {
+	it("sanitizes untrusted settings overrides from localStorage synchronously", () => {
 		globalThis.localStorage.setItem(
 			SETTINGS_STORAGE_KEY,
 			JSON.stringify({
@@ -156,21 +203,25 @@ describe("settings validation and normalization", () => {
 			})
 		);
 
-		const settings = getInitialSettings();
+		const settings = getSettings();
 		assert.equal(settings.username, "alice");
 		assert.equal(settings.searchEngine, DEFAULT_SETTINGS.searchEngine);
 		assert.equal(settings.location, null);
 		assert.deepEqual(settings.dynamicTitleFrames, ["hi"]);
 	});
 
-	it("normalizes valid searchEngine and coordinates", () => {
-		const settings = normalizeSettings({
+	it("validates detailed settings updates strictly", () => {
+		assert.equal(validateSettingsDetailed({ username: "   " }).ok, false);
+		assert.equal(validateSettingsDetailed({ searchEngine: "ftp://example.com" }).ok, false);
+		assert.equal(validateSettingsDetailed({ dynamicTitleFrames: [] }).ok, false);
+		const ok = validateSettingsDetailed({
 			username: "bob",
 			searchEngine: "https://kagi.com/search?q=%s",
 			location: { lat: 51.5, lon: -0.12 },
 			dynamicTitleFrames: ["frame1", "frame2"]
 		});
-		assert.deepEqual(settings, {
+		assert.equal(ok.ok, true);
+		assert.deepEqual(normalizeSettings(ok.settings), {
 			username: "bob",
 			searchEngine: "https://kagi.com/search?q=%s",
 			location: { lat: 51.5, lon: -0.12 },

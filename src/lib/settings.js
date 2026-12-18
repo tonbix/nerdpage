@@ -5,20 +5,22 @@ export const SETTINGS_STORAGE_KEY = "nerdpage-settings";
 export const DEFAULT_SETTINGS = Object.freeze({
 	username: "user",
 	location: null,
-	dynamicTitleFrames: ["nerdpage"],
+	dynamicTitleFrames: Object.freeze([
+		"o.o ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		"o.o ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		"o.o ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		"0.0 ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		">.< ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		">.< ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		">.o ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		">.< ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		"o.o ∣ 𝚗𝚎𝚛𝚍.𝚙",
+		"o.o ∣ 𝚗𝚎𝚛𝚍.𝚙"
+	]),
 	searchEngine: "https://duckduckgo.com/?q="
 });
 
-let baseSettingsPromise = null;
-
 const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-
-const getSettingsUrl = () => {
-	const base = typeof import.meta !== "undefined" && import.meta.env?.BASE_URL
-		? import.meta.env.BASE_URL
-		: "/";
-	return `${base.endsWith("/") ? base : `${base}/`}data/settings.json`;
-};
 
 /**
  * Parses and validates a location object `{ lat, lon }` or `null`.
@@ -65,20 +67,70 @@ export const parseLocation = (rawLocation) => {
 };
 
 /**
+ * Strictly validates a partial or full settings payload (used for settings UI and JSON import).
+ * @param {unknown} updates
+ * @returns {{ ok: true, settings: Record<string, unknown>, error: null } | { ok: false, settings: null, error: string }}
+ */
+export const validateSettingsDetailed = (updates) => {
+	if (!isPlainObject(updates)) {
+		return { ok: false, settings: null, error: "settings must be a JSON object" };
+	}
+
+	const next = {};
+
+	if (updates.username !== undefined) {
+		const username = typeof updates.username === "string" ? updates.username.trim() : "";
+		if (!username) {
+			return { ok: false, settings: null, error: "username required" };
+		}
+		next.username = username;
+	}
+
+	if (updates.searchEngine !== undefined) {
+		const cleanEngine = validateUrl(updates.searchEngine);
+		if (!cleanEngine) {
+			return { ok: false, settings: null, error: "valid search engine URL required" };
+		}
+		next.searchEngine = cleanEngine;
+	}
+
+	if (updates.location !== undefined) {
+		const parsed = parseLocation(updates.location);
+		if (!parsed.ok) {
+			return { ok: false, settings: null, error: parsed.error };
+		}
+		next.location = parsed.value;
+	}
+
+	if (updates.dynamicTitleFrames !== undefined) {
+		const frames = Array.isArray(updates.dynamicTitleFrames)
+			? updates.dynamicTitleFrames
+				.map((frame) => (typeof frame === "string" ? frame.trim() : ""))
+				.filter(Boolean)
+			: [];
+		if (frames.length === 0) {
+			return { ok: false, settings: null, error: "at least one title frame required" };
+		}
+		next.dynamicTitleFrames = frames;
+	}
+
+	return { ok: true, settings: next, error: null };
+};
+
+/**
  * Normalizes and validates a raw settings object against a safe fallback.
- * Prevents untrusted localStorage/JSON data from injecting unsafe searchEngine URLs or broken coordinates.
+ * Prevents untrusted localStorage data from injecting unsafe searchEngine URLs or broken coordinates.
  * @param {unknown} raw
  * @param {typeof DEFAULT_SETTINGS} [fallback]
  * @returns {{ username: string, location: { lat: number, lon: number } | null, dynamicTitleFrames: string[], searchEngine: string }}
  */
 export const normalizeSettings = (raw, fallback = DEFAULT_SETTINGS) => {
+	const fallbackLocation = parseLocation(fallback?.location);
 	const safeFallback = {
 		username: typeof fallback?.username === "string" && fallback.username.trim()
 			? fallback.username.trim()
 			: DEFAULT_SETTINGS.username,
-		location: parseLocation(fallback?.location).ok
-			? parseLocation(fallback?.location).value
-			: DEFAULT_SETTINGS.location,
+		location: fallbackLocation.ok ? fallbackLocation.value : DEFAULT_SETTINGS.location,
 		dynamicTitleFrames: Array.isArray(fallback?.dynamicTitleFrames) && fallback.dynamicTitleFrames.length > 0
 			? [...fallback.dynamicTitleFrames]
 			: [...DEFAULT_SETTINGS.dynamicTitleFrames],
@@ -127,45 +179,11 @@ const loadSettingsOverrides = () => {
 	}
 };
 
-const fetchBaseSettings = (forceRefresh = false) => {
-	if (forceRefresh || !baseSettingsPromise) {
-		const request = fetch(getSettingsUrl())
-			.then((response) => {
-				if (!response.ok) {
-					throw new Error(`Failed to load settings: HTTP ${response.status}`);
-				}
-				return response.json();
-			})
-			.then((data) => normalizeSettings(data, DEFAULT_SETTINGS))
-			.catch((error) => {
-				console.error("Failed to load settings.json, using defaults:", error);
-				if (baseSettingsPromise === request) {
-					baseSettingsPromise = null;
-				}
-				return normalizeSettings(null, DEFAULT_SETTINGS);
-			});
-		baseSettingsPromise = request;
-	}
-	return baseSettingsPromise;
-};
-
 /**
- * Returns synchronous initial settings (defaults + validated localStorage overrides)
- * before async settings.json fetch resolves.
+ * Synchronously loads validated settings (defaults merged with localStorage overrides).
  * @returns {ReturnType<typeof normalizeSettings>}
  */
-export const getInitialSettings = () => normalizeSettings(loadSettingsOverrides(), DEFAULT_SETTINGS);
-
-/**
- * Fetches settings.json (cached when successful) and merges validated localStorage overrides.
- * @param {{ forceRefresh?: boolean }} [options]
- * @returns {Promise<ReturnType<typeof normalizeSettings>>}
- */
-export const getSettings = async (options = {}) => {
-	const base = await fetchBaseSettings(Boolean(options.forceRefresh));
-	const overrides = loadSettingsOverrides();
-	return normalizeSettings(overrides, base);
-};
+export const getSettings = () => normalizeSettings(loadSettingsOverrides(), DEFAULT_SETTINGS);
 
 /**
  * Persists partial settings overrides to localStorage.
@@ -181,6 +199,23 @@ export const saveSettingsOverrides = (partial) => {
 		return true;
 	} catch (error) {
 		console.error("Failed to save settings overrides:", error);
+		return false;
+	}
+};
+
+/**
+ * Replaces all stored settings overrides in localStorage.
+ * @param {Record<string, unknown>} settings
+ * @returns {boolean}
+ */
+export const replaceSettingsOverrides = (settings) => {
+	if (!isPlainObject(settings)) return false;
+
+	try {
+		localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+		return true;
+	} catch (error) {
+		console.error("Failed to replace settings overrides:", error);
 		return false;
 	}
 };
