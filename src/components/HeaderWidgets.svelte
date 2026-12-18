@@ -174,7 +174,7 @@
 			const temp = Math.round(rawTemp);
 			const sign = temp > 0 ? "+" : "";
 			const condition = WEATHER_CODES[rawCode];
-			const tempText = `${sign}${temp}C`;
+			const tempText = `${sign}${temp}`;
 
 			const nextText = condition ? `weather: ${tempText}, ${condition}` : `weather: ${tempText}`;
 			weatherText = nextText;
