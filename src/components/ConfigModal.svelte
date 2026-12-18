@@ -2,12 +2,6 @@
 	import { tick, untrack } from "svelte";
 	import { appState } from "../lib/stores.svelte.js";
 
-	const SEARCH_PRESETS = [
-		{ label: "ddg", url: "https://duckduckgo.com/?q=" },
-		{ label: "google", url: "https://www.google.com/search?q=" },
-		{ label: "startpage", url: "https://www.startpage.com/sp/search?query=" }
-	];
-
 	let dialogEl = $state(null);
 	let importText = $state("");
 	let exportTextarea = $state(null);
@@ -20,7 +14,7 @@
 	let settingsTitleFrames = $state("");
 
 	const exportedJson = $derived(
-		appState.activeModal === "export" ? appState.exportBookmarksJson() : ""
+		appState.activeModal === "export" ? appState.exportConfigurationJson() : ""
 	);
 
 	function syncSettingsDraft(settings) {
@@ -95,7 +89,7 @@
 	}
 
 	function handleApplyImport() {
-		if (appState.importBookmarks(importText)) {
+		if (appState.importConfiguration(importText)) {
 			appState.closeModal();
 		}
 	}
@@ -135,8 +129,8 @@
 		}
 	}
 
-	async function handleResetSettings() {
-		if (await appState.resetSettings()) {
+	function handleResetSettings() {
+		if (appState.resetSettings()) {
 			syncSettingsDraft(appState.settings);
 		}
 	}
@@ -272,18 +266,6 @@
 						bind:value={settingsSearchEngine}
 						placeholder="https://duckduckgo.com/?q="
 					/>
-					<div class="preset-row">
-						<span>presets:</span>
-						{#each SEARCH_PRESETS as preset (preset.label)}
-							<button
-								type="button"
-								class="btn-retro"
-								onclick={() => (settingsSearchEngine = preset.url)}
-							>
-								[{preset.label}]
-							</button>
-						{/each}
-					</div>
 				</div>
 
 				<div class="settings-row">

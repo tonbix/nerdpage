@@ -43,6 +43,7 @@ body {
 	font-weight: 400;
 	font-style: normal;
 	font-size: 1.12rem;
+	line-height: 1;
 	image-rendering: pixelated;
 
 	background-color: var(--bg-color);
@@ -53,6 +54,7 @@ button,
 textarea,
 input {
 	font: inherit;
+	line-height: inherit;
 	color: inherit;
 	background-color: transparent;
 }
@@ -122,7 +124,7 @@ main {
 	grid-template-columns: max-content minmax(0, 1fr);
 	gap: 8px;
 	margin-bottom: 15px;
-	align-items: baseline;
+	align-items: start;
 }
 
 .category ::selection {
@@ -131,24 +133,31 @@ main {
 }
 
 .category .category-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4ch;
+	height: 1lh;
 	white-space: nowrap;
 }
 
 .lead-glyph {
-	display: inline-block;
-	width: 0.7em;
-	text-align: center;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 0.75em;
+	height: 1lh;
 }
 
 .drag-dots {
-	display: inline-block;
+	display: block;
 	width: 0.7em;
 	height: 0.8em;
-	vertical-align: baseline;
 }
 
 .category .category-name {
-	display: inline;
+	display: inline-flex;
+	align-items: center;
+	height: 1lh;
 	color: var(--accent-color);
 	border: none;
 	cursor: inherit;
@@ -164,7 +173,7 @@ main {
 	display: grid;
 	grid-template-columns: max-content minmax(0, 1fr);
 	column-gap: 8px;
-	align-items: baseline;
+	align-items: start;
 	width: fit-content;
 	max-width: 100%;
 	min-width: 0;
@@ -172,9 +181,16 @@ main {
 
 .category-prefix {
 	display: inline-flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 6px;
+	min-height: 1lh;
 	white-space: nowrap;
+}
+
+.category-prefix > span {
+	display: inline-flex;
+	align-items: center;
+	height: 1lh;
 }
 
 .category .links {
@@ -182,19 +198,24 @@ main {
 	flex-wrap: wrap;
 	column-gap: 8px;
 	row-gap: 2px;
-	align-items: baseline;
+	align-items: center;
+	min-height: 1lh;
 	min-width: 0;
 }
 
 .links-tail {
 	display: inline-flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 8px;
+	height: 1lh;
 	white-space: nowrap;
 }
 
 .category .links .bracket,
 .category-prefix .bracket {
+	display: inline-flex;
+	align-items: center;
+	height: 1lh;
 	color: var(--fg-color);
 	opacity: 0.6;
 	user-select: none;
@@ -202,6 +223,10 @@ main {
 
 .category .links a,
 .category .links button {
+	display: inline-flex;
+	align-items: center;
+	height: 1lh;
+	padding: 0;
 	text-decoration: none;
 	border: none;
 	cursor: pointer;
@@ -221,59 +246,50 @@ main {
 	opacity: 1;
 }
 
-/* Scoped category-body tinted pixel spoiler (accessible via click, keyboard, Tridactyl, and hover) */
-.category-body.nsfw-censored > :not(.nsfw-cover) {
-	visibility: hidden;
+/* Per-word line redaction (preserves exact word width & layout) */
+.category-body.nsfw-censored .category-name,
+.category-body.nsfw-censored .links a {
+	position: relative;
 }
 
-.nsfw-cover {
-	position: absolute;
-	inset: -2px -4px;
-	z-index: 2;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background-color: color-mix(in srgb, var(--accent-color), #000 88%);
-	background-image: repeating-conic-gradient(
-		color-mix(in srgb, var(--accent-color), transparent 86%) 0% 25%,
-		transparent 0% 50%
-	);
-	background-size: 6px 6px;
-	border: 1px solid color-mix(in srgb, var(--accent-color), transparent 45%);
-	color: color-mix(in srgb, var(--accent-color), transparent 20%);
-	letter-spacing: 0.08em;
-	cursor: pointer;
+.category-body.nsfw-censored:not(:hover):not(:focus-within) .category-name {
+	--redact-color: var(--accent-color);
+}
+
+.category-body.nsfw-censored:not(:hover):not(:focus-within) .links a {
+	--redact-color: var(--fg-color);
+}
+
+.category-body.nsfw-censored:not(:hover):not(:focus-within) .category-name,
+.category-body.nsfw-censored:not(:hover):not(:focus-within) .links a {
+	color: transparent;
 	user-select: none;
 }
 
-.nsfw-cover:focus-visible {
-	outline: 2px solid var(--accent-color);
-	outline-offset: 2px;
-	color: var(--accent-color);
-}
-
-@media (hover: hover) {
-	.category-body.nsfw-censored:hover .nsfw-cover {
-		display: none;
-	}
-
-	.category-body.nsfw-censored:hover > :not(.nsfw-cover) {
-		visibility: visible;
-	}
-}
-
-.nsfw-hide-btn {
-	font-size: 0.85em;
-	opacity: 0.45;
+.category-body.nsfw-censored:not(:hover):not(:focus-within) .category-name::after,
+.category-body.nsfw-censored:not(:hover):not(:focus-within) .links a::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	margin-block: auto;
+	height: 8px;
+	background-color: color-mix(in srgb, var(--redact-color) 70%, var(--bg-color));
+	pointer-events: none;
 }
 
 /* Compact inline edit mode */
 .inline-input {
-	height: auto;
-	line-height: 1.25;
+	display: inline-block;
+	appearance: none;
+	height: 1lh;
+	line-height: inherit;
 	border: none;
 	box-shadow: inset 0 -1px 0 var(--border-color);
-	padding: 0 2px;
+	margin: 0;
+	padding: 0;
 	min-width: 0;
 	width: auto;
 }
@@ -306,9 +322,12 @@ main {
 }
 
 .inline-btn {
+	display: inline-flex;
+	align-items: center;
+	height: 1lh;
 	border: none;
 	cursor: pointer;
-	padding: 0 2px;
+	padding: 0;
 	opacity: 0.65;
 }
 
@@ -358,7 +377,7 @@ main {
 	grid-column: 1 / -1;
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
+	align-items: center;
 	gap: 6px;
 	margin-top: 6px;
 	padding: 4px 6px;
@@ -484,6 +503,7 @@ footer button.footer-btn--danger:focus-visible {
 	padding: 12px;
 	border: 1px solid var(--border-color);
 	background: var(--bg-color);
+	line-height: 1.3;
 }
 
 .modal-box--tall {
@@ -607,24 +627,6 @@ footer button.footer-btn--danger:focus-visible {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 8px;
-}
-
-.preset-row {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px;
-}
-
-.preset-row span {
-	color: var(--muted-color);
-	font-size: 0.85rem;
-}
-
-.preset-row button {
-	width: auto;
-	padding: 2px 6px;
-	font-size: 0.85rem;
 }
 
 /* Toasts */

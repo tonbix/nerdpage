@@ -7,7 +7,6 @@
 	let isInputFocused = $state(false);
 	let dragPayload = $state(null);
 	let dragOverKey = $state(null);
-	let revealedCategories = $state({});
 
 	function autoFocus(node) {
 		node.focus();
@@ -30,7 +29,6 @@
 		if (appState.configVersion > 0) {
 			editingTarget = null;
 			confirmDeleteCat = null;
-			revealedCategories = {};
 			clearDrag();
 		}
 	});
@@ -45,16 +43,6 @@
 		const nameMatch = bm.name.toLowerCase().includes(normalizedQuery);
 		const urlMatch = bm.url.toLowerCase().includes(normalizedQuery);
 		return !nameMatch && !urlMatch;
-	}
-
-	function revealCategory(catName) {
-		revealedCategories = { ...revealedCategories, [catName]: true };
-	}
-
-	function hideCategory(catName) {
-		const next = { ...revealedCategories };
-		delete next[catName];
-		revealedCategories = next;
 	}
 
 	function openEditBookmark(catName, index, bm) {
@@ -112,6 +100,17 @@
 		if (event.key === "Escape") {
 			event.stopPropagation();
 			closeEditor();
+		}
+	}
+
+	function handleCategoryKeydown(catName, event) {
+		if (!event.altKey || event.ctrlKey || event.metaKey) return;
+		if (event.key === "ArrowUp") {
+			event.preventDefault();
+			appState.moveCategoryByOffset(catName, -1);
+		} else if (event.key === "ArrowDown") {
+			event.preventDefault();
+			appState.moveCategoryByOffset(catName, 1);
 		}
 	}
 
@@ -309,7 +308,7 @@
 </script>
 
 {#if appState.editMode}
-	{#each entries as [catName, cat], catIndex (catName)}
+	{#each entries as [catName, cat] (catName)}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="category"
@@ -318,6 +317,7 @@
 			class:drag-over={dragOverKey === `cat:${catName}`}
 			style="--accent-color: hsl({cat.hue}, 100%, 85%)"
 			draggable={!editingTarget && !isInputFocused}
+			onkeydown={(e) => handleCategoryKeydown(catName, e)}
 			onfocusin={(e) => {
 				if (e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA") {
 					isInputFocused = true;
@@ -334,14 +334,14 @@
 			ondragleave={(e) => onCategoryDragLeave(catName, e)}
 			ondrop={(e) => onCategoryDrop(catName, e)}
 		>
-			<div class="category-label"><svg class="drag-dots" viewBox="0 0 8 10" fill="currentColor" aria-hidden="true"><rect x="1" y="0" width="2" height="2" /><rect x="5" y="0" width="2" height="2" /><rect x="1" y="4" width="2" height="2" /><rect x="5" y="4" width="2" height="2" /><rect x="1" y="8" width="2" height="2" /><rect x="5" y="8" width="2" height="2" /></svg> let</div>
+			<div class="category-label"><span class="lead-glyph"><svg class="drag-dots" viewBox="0 0 8 10" fill="currentColor" aria-hidden="true"><rect x="1" y="0" width="2" height="2" /><rect x="5" y="0" width="2" height="2" /><rect x="1" y="4" width="2" height="2" /><rect x="5" y="4" width="2" height="2" /><rect x="1" y="8" width="2" height="2" /><rect x="5" y="8" width="2" height="2" /></svg></span><span>let</span></div>
 			<div class="category-body">
 				<span class="category-prefix"><input
 						type="text"
 						class="inline-input inline-input--auto"
 						size={Math.max(catName.length, 1)}
 						value={catName}
-						aria-label="Category name for {catName}"
+						aria-label="Category name for {catName} (Alt+Up/Down to reorder)"
 						oninput={handleInlineCategoryNameInput}
 						onkeydown={(e) => handleInlineCategoryNameKeydown(catName, e)}
 						onchange={(e) => handleInlineCategoryNameCommit(catName, e)}
@@ -354,18 +354,6 @@
 						oninput={(e) => handleInlineCategoryHueInput(catName, e)}
 						onchange={(e) => handleInlineCategoryHueCommit(catName, cat.hue, e)}
 					/><button
-						type="button"
-						class="inline-btn"
-						disabled={catIndex === 0}
-						aria-label="Move category {catName} up"
-						onclick={() => appState.moveCategoryByOffset(catName, -1)}
-					>[^]</button><button
-						type="button"
-						class="inline-btn"
-						disabled={catIndex === entries.length - 1}
-						aria-label="Move category {catName} down"
-						onclick={() => appState.moveCategoryByOffset(catName, 1)}
-					>[v]</button><button
 						type="button"
 						class="inline-btn inline-btn--nsfw"
 						aria-pressed={Boolean(cat.nsfw)}
@@ -495,7 +483,7 @@
 	{/each}
 
 	<div class="category" style="--accent-color: hsl(160, 100%, 85%)">
-		<div class="category-label"><span class="lead-glyph">&gt;</span> let</div>
+		<div class="category-label"><span class="lead-glyph">&gt;</span><span>let</span></div>
 		<div class="category-body">
 			<div class="links">
 				<button
@@ -550,7 +538,7 @@
 	</div>
 {:else if entries.length === 0}
 	<div class="category" style="--accent-color: hsl(160, 100%, 85%)">
-		<div class="category-label"><span class="lead-glyph">&gt;</span> let</div>
+		<div class="category-label"><span class="lead-glyph">&gt;</span><span>let</span></div>
 		<div class="category-body">
 			<span class="category-prefix"><span class="category-name">configure?</span><span>=</span><span class="bracket">[</span></span>
 			<div class="links">
@@ -562,37 +550,16 @@
 	</div>
 {:else}
 	{#each entries as [catName, cat] (catName)}
-		{@const isCensored = Boolean(cat.nsfw) && !revealedCategories[catName]}
 		<div class="category" style="--accent-color: hsl({cat.hue}, 100%, 85%)">
-			<div class="category-label"><span class="lead-glyph">&gt;</span> let</div>
+			<div class="category-label"><span class="lead-glyph">&gt;</span><span>let</span></div>
 			<div
 				class="category-body"
-				class:nsfw-censored={isCensored}
+				class:nsfw-censored={Boolean(cat.nsfw)}
 			>
-				{#if isCensored}
-					<button
-						type="button"
-						class="nsfw-cover"
-						aria-label="Reveal hidden category"
-						onclick={() => revealCategory(catName)}
-					>
-						spoiler
-					</button>
-				{/if}
 				<span class="category-prefix"><span class="category-name" class:category-name--matched={isCategoryMatched(catName)}>{catName}</span><span>=</span><span class="bracket">[</span></span>
 				<div class="links">
 					{#if cat.bookmarks.length === 0}
-						<span class="links-tail">
-							<span class="bracket">]</span>
-							{#if cat.nsfw && revealedCategories[catName]}
-								<button
-									type="button"
-									class="inline-btn nsfw-hide-btn"
-									aria-label="Hide category {catName}"
-									onclick={() => hideCategory(catName)}
-								>[hide]</button>
-							{/if}
-						</span>
+						<span class="bracket">]</span>
 					{:else}
 						{#each cat.bookmarks.slice(0, -1) as bm, bmIndex (`${bmIndex}-${bm.url}`)}
 							<a
@@ -609,14 +576,6 @@
 								class:dimmed={isDimmed(lastBm, catName)}
 							>{lastBm.name}</a>
 							<span class="bracket">]</span>
-							{#if cat.nsfw && revealedCategories[catName]}
-								<button
-									type="button"
-									class="inline-btn nsfw-hide-btn"
-									aria-label="Hide category {catName}"
-									onclick={() => hideCategory(catName)}
-								>[hide]</button>
-							{/if}
 						</span>
 					{/if}
 				</div>
