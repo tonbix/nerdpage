@@ -1,0 +1,15 @@
+node_modules
+dist
+.git
+.vite
+.DS_Store
+Thumbs.db
+*.log
+README.MD
+*-report.MD
+img
+^-^.txt
+Dockerfile
+docker-compose.yml
+.gitignore
+tests
