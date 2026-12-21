@@ -11,11 +11,11 @@ import {
 	FORBIDDEN_CATEGORY_KEYS,
 	clearStoredBookmarks,
 	loadStoredBookmarksWithStatus,
-	normalizeCategoryName,
 	parseImportConfiguration,
 	parseValidHue,
 	saveStoredBookmarks
 } from "./storage.js";
+import { setOwn } from "./utils.js";
 import { validateUrl } from "./validateUrl.js";
 
 const MAX_TOASTS = 4;
@@ -53,6 +53,28 @@ class AppState {
 			this.spawnToast(40, warning, 8);
 		}
 	};
+
+	#commitBookmarks(next, failMessage) {
+		if (!this.editMode && !persistBookmarks(next)) {
+			if (failMessage) this.spawnToast(0, failMessage);
+			return false;
+		}
+		this.bookmarks = next;
+		return true;
+	}
+
+	#validateCategoryName(rawName) {
+		const trimmed = typeof rawName === "string" ? rawName.trim() : "";
+		if (!trimmed) {
+			this.spawnToast(0, "category name required");
+			return null;
+		}
+		if (FORBIDDEN_CATEGORY_KEYS.has(trimmed)) {
+			this.spawnToast(0, `forbidden category name "${trimmed}"`);
+			return null;
+		}
+		return trimmed;
+	}
 
 	syncFromStorageEvent = (event) => {
 		if (!event || !event.key) return;
@@ -195,20 +217,9 @@ class AppState {
 	};
 
 	addCategory = (name, hue = 160, nsfw = false) => {
-		const rawTrimmed = typeof name === "string" ? name.trim() : "";
-		if (!rawTrimmed) {
-			this.spawnToast(0, "category name required");
-			return false;
-		}
-		if (FORBIDDEN_CATEGORY_KEYS.has(rawTrimmed)) {
-			this.spawnToast(0, `forbidden category name "${rawTrimmed}"`);
-			return false;
-		}
-		const trimmed = normalizeCategoryName(rawTrimmed);
-		if (!trimmed) {
-			this.spawnToast(0, "category name required");
-			return false;
-		}
+		const trimmed = this.#validateCategoryName(name);
+		if (!trimmed) return false;
+
 		if (Object.hasOwn(this.bookmarks, trimmed)) {
 			this.spawnToast(0, "category already exists");
 			return false;
@@ -220,21 +231,14 @@ class AppState {
 			return false;
 		}
 
-		const next = {
-			...this.bookmarks,
-			[trimmed]: {
-				hue: validHue,
-				nsfw: Boolean(nsfw),
-				bookmarks: []
-			}
-		};
+		const next = { ...this.bookmarks };
+		setOwn(next, trimmed, {
+			hue: validHue,
+			nsfw: Boolean(nsfw),
+			bookmarks: []
+		});
 
-		if (!this.editMode && !persistBookmarks(next)) {
-			this.spawnToast(0, "failed to save category");
-			return false;
-		}
-
-		this.bookmarks = next;
+		if (!this.#commitBookmarks(next, "failed to save category")) return false;
 		this.spawnToast(100, `added "${trimmed}"`);
 		return true;
 	};
@@ -245,16 +249,8 @@ class AppState {
 		const current = this.bookmarks[oldName];
 		let nextName = oldName;
 		if (updates.name !== undefined) {
-			const rawTrimmed = typeof updates.name === "string" ? updates.name.trim() : "";
-			if (!rawTrimmed) {
-				this.spawnToast(0, "category name required");
-				return false;
-			}
-			if (FORBIDDEN_CATEGORY_KEYS.has(rawTrimmed)) {
-				this.spawnToast(0, `forbidden category name "${rawTrimmed}"`);
-				return false;
-			}
-			nextName = rawTrimmed;
+			nextName = this.#validateCategoryName(updates.name);
+			if (!nextName) return false;
 		}
 
 		if (nextName !== oldName && Object.hasOwn(this.bookmarks, nextName)) {
@@ -272,30 +268,18 @@ class AppState {
 
 		const next = {};
 		for (const [key, value] of Object.entries(this.bookmarks)) {
-			const targetKey = key === oldName ? nextName : key;
-			const targetValue = key === oldName
-				? {
-						hue: nextHue,
-						nsfw: nextNsfw,
-						bookmarks: value.bookmarks
-					}
-				: value;
-
-			Object.defineProperty(next, targetKey, {
-				value: targetValue,
-				enumerable: true,
-				writable: true,
-				configurable: true
-			});
+			if (key === oldName) {
+				setOwn(next, nextName, {
+					hue: nextHue,
+					nsfw: nextNsfw,
+					bookmarks: value.bookmarks
+				});
+			} else {
+				setOwn(next, key, value);
+			}
 		}
 
-		if (!this.editMode && !persistBookmarks(next)) {
-			this.spawnToast(0, "failed to update category");
-			return false;
-		}
-
-		this.bookmarks = next;
-		return true;
+		return this.#commitBookmarks(next, "failed to update category");
 	};
 
 	deleteCategory = (name) => {
@@ -304,21 +288,11 @@ class AppState {
 		const next = {};
 		for (const [key, value] of Object.entries(this.bookmarks)) {
 			if (key !== name) {
-				Object.defineProperty(next, key, {
-					value,
-					enumerable: true,
-					writable: true,
-					configurable: true
-				});
+				setOwn(next, key, value);
 			}
 		}
 
-		if (!this.editMode && !persistBookmarks(next)) {
-			this.spawnToast(0, "failed to delete category");
-			return false;
-		}
-
-		this.bookmarks = next;
+		if (!this.#commitBookmarks(next, "failed to delete category")) return false;
 		this.spawnToast(100, `deleted "${name}"`);
 		return true;
 	};
@@ -332,12 +306,13 @@ class AppState {
 
 		const [moved] = entries.splice(fromIndex, 1);
 		entries.splice(toIndex, 0, moved);
-		const next = Object.fromEntries(entries);
 
-		if (!this.editMode && !persistBookmarks(next)) return false;
+		const next = {};
+		for (const [key, value] of entries) {
+			setOwn(next, key, value);
+		}
 
-		this.bookmarks = next;
-		return true;
+		return this.#commitBookmarks(next);
 	};
 
 	moveCategoryByOffset = (name, delta) => {
@@ -368,10 +343,7 @@ class AppState {
 				...this.bookmarks,
 				[fromCat]: { ...fromCategory, bookmarks: list }
 			};
-			if (!this.editMode && !persistBookmarks(next)) return false;
-
-			this.bookmarks = next;
-			return true;
+			return this.#commitBookmarks(next);
 		}
 
 		const toCategory = this.bookmarks[toCat];
@@ -388,10 +360,7 @@ class AppState {
 			[fromCat]: { ...fromCategory, bookmarks: nextFrom },
 			[toCat]: { ...toCategory, bookmarks: nextTo }
 		};
-		if (!this.editMode && !persistBookmarks(next)) return false;
-
-		this.bookmarks = next;
-		return true;
+		return this.#commitBookmarks(next);
 	};
 
 	addBookmark = (catName, name, url) => {
@@ -413,13 +382,7 @@ class AppState {
 			}
 		};
 
-		if (!this.editMode && !persistBookmarks(next)) {
-			this.spawnToast(0, "failed to save bookmark");
-			return false;
-		}
-
-		this.bookmarks = next;
-		return true;
+		return this.#commitBookmarks(next, "failed to save bookmark");
 	};
 
 	updateBookmark = (catName, index, updates = {}) => {
@@ -450,13 +413,7 @@ class AppState {
 			}
 		};
 
-		if (!this.editMode && !persistBookmarks(next)) {
-			this.spawnToast(0, "failed to update bookmark");
-			return false;
-		}
-
-		this.bookmarks = next;
-		return true;
+		return this.#commitBookmarks(next, "failed to update bookmark");
 	};
 
 	deleteBookmark = (catName, index) => {
@@ -472,13 +429,7 @@ class AppState {
 			}
 		};
 
-		if (!this.editMode && !persistBookmarks(next)) {
-			this.spawnToast(0, "failed to delete bookmark");
-			return false;
-		}
-
-		this.bookmarks = next;
-		return true;
+		return this.#commitBookmarks(next, "failed to delete bookmark");
 	};
 
 	importConfiguration = (rawJson) => {
@@ -508,25 +459,24 @@ class AppState {
 			return false;
 		}
 
-		if (result.hasBookmarks) {
-			this.bookmarks = result.bookmarks;
-		}
 		if (result.hasSettings) {
 			this.settings = getSettings();
 		}
 
-		this.editMode = false;
-		this.editSnapshot = null;
-		this.configVersion++;
+		if (result.hasBookmarks) {
+			this.bookmarks = result.bookmarks;
+			this.editMode = false;
+			this.editSnapshot = null;
+			this.configVersion++;
+		}
+
 		this.spawnToast(100, "configuration applied");
 		return true;
 	};
 
-	importBookmarks = (rawJson) => this.importConfiguration(rawJson);
-
 	resetBookmarks = () => {
 		if (!clearStoredBookmarks()) {
-			this.spawnToast(0, "failed to reset configuration");
+			this.spawnToast(0, "failed to reset bookmarks");
 			return false;
 		}
 
@@ -547,8 +497,6 @@ class AppState {
 			null,
 			4
 		);
-
-	exportBookmarksJson = () => this.exportConfigurationJson();
 }
 
 export const appState = new AppState();

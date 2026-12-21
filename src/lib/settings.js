@@ -1,4 +1,5 @@
 import { validateUrl } from "./validateUrl.js";
+import { isPlainObject } from "./utils.js";
 
 export const SETTINGS_STORAGE_KEY = "nerdpage-settings";
 
@@ -19,8 +20,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
 	]),
 	searchEngine: "https://duckduckgo.com/?q="
 });
-
-const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 /**
  * Parses and validates a location object `{ lat, lon }` or `null`.

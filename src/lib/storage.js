@@ -1,5 +1,6 @@
 import { validateUrl } from "./validateUrl.js";
 import { validateSettingsDetailed } from "./settings.js";
+import { isPlainObject, setOwn } from "./utils.js";
 
 export const BOOKMARKS_STORAGE_KEY = "nerdpage-bookmarks";
 export const BOOKMARKS_BACKUP_KEY = "nerdpage-bookmarks-backup";
@@ -7,8 +8,6 @@ export const BOOKMARKS_BACKUP_KEY = "nerdpage-bookmarks-backup";
 export const FORBIDDEN_CATEGORY_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 const INTEGER_REGEX = /^-?\d+$/;
-
-const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 const looksLikeLegacyCategory = (value) =>
 	isPlainObject(value) && Array.isArray(value.bookmarks) && parseValidHue(value.hue) !== null;
@@ -95,15 +94,10 @@ export const validateBookmarksConfigDetailed = (config) => {
 			validatedBookmarks.push({ name, url: cleanUrl });
 		}
 
-		Object.defineProperty(validConfig, trimmed, {
-			value: {
-				hue,
-				nsfw: Boolean(content.nsfw),
-				bookmarks: validatedBookmarks
-			},
-			enumerable: true,
-			writable: true,
-			configurable: true
+		setOwn(validConfig, trimmed, {
+			hue,
+			nsfw: Boolean(content.nsfw),
+			bookmarks: validatedBookmarks
 		});
 	}
 
@@ -265,12 +259,7 @@ const salvageBookmarksConfig = (config) => {
 			validBookmarks.push({ name, url: cleanUrl });
 		}
 
-		Object.defineProperty(salvaged, category, {
-			value: { hue, nsfw, bookmarks: validBookmarks },
-			enumerable: true,
-			writable: true,
-			configurable: true
-		});
+		setOwn(salvaged, category, { hue, nsfw, bookmarks: validBookmarks });
 	}
 
 	return { bookmarks: salvaged, skippedCount };
@@ -314,23 +303,6 @@ export const loadStoredBookmarksWithStatus = () => {
 			// Ignore storage access errors
 		}
 		return { bookmarks: {}, warning: "stored bookmarks JSON corrupted (backup saved)" };
-	}
-};
-
-/**
- * Loads and validates bookmarks configuration from localStorage.
- * @returns {ReturnType<typeof validateBookmarksConfig>}
- */
-export const loadStoredBookmarks = () => {
-	try {
-		const raw = localStorage.getItem(BOOKMARKS_STORAGE_KEY);
-		if (!raw) return null;
-
-		const parsed = JSON.parse(raw);
-		return validateBookmarksConfig(parsed);
-	} catch (error) {
-		console.error("Failed to load bookmarks from localStorage:", error);
-		return null;
 	}
 };
 
