@@ -236,6 +236,7 @@
 			<div class="modal-title">&gt; export</div>
 			<textarea
 				id="overlay-copy-configuration-textarea"
+				class="field-area"
 				bind:this={exportTextarea}
 				readonly
 				value={exportedJson}
@@ -244,14 +245,14 @@
 			<div class="modal-actions">
 				<button
 					type="button"
-					class="btn-success"
+					class="btn btn--success"
 					onclick={handleCopyExport}
 				>
 					[ copy ]
 				</button>
 				<button
 					type="button"
-					class="btn-retro"
+					class="btn btn--muted"
 					onclick={handleDownloadExport}
 				>
 					[ download ]
@@ -259,7 +260,7 @@
 				<button
 					type="button"
 					id="overlay-copy-configuration-close-button"
-					class="btn-retro modal-action--end"
+					class="btn btn--muted modal-action--end"
 					onclick={appState.closeModal}
 				>
 					[ close ]
@@ -279,6 +280,7 @@
 			<div class="modal-title">&gt; import</div>
 			<textarea
 				id="overlay-allow-import-configuration-textarea"
+				class="field-area"
 				bind:this={importTextarea}
 				bind:value={importText}
 				placeholder="paste or drop configuration JSON here..."
@@ -295,21 +297,21 @@
 				<button
 					type="button"
 					id="overlay-allow-import-configuration-accept-button"
-					class="btn-success"
+					class="btn btn--success"
 					onclick={handleApplyImport}
 				>
 					[ apply ]
 				</button>
 				<button
 					type="button"
-					class="btn-retro"
+					class="btn btn--muted"
 					onclick={handlePasteImport}
 				>
 					[ paste ]
 				</button>
 				<button
 					type="button"
-					class="btn-retro"
+					class="btn btn--muted"
 					onclick={() => importFileInput?.click()}
 				>
 					[ load file ]
@@ -317,7 +319,7 @@
 				<button
 					type="button"
 					id="overlay-allow-import-configuration-discard-button"
-					class="btn-retro modal-action--end"
+					class="btn btn--muted modal-action--end"
 					onclick={appState.closeModal}
 				>
 					[ cancel ]
@@ -331,14 +333,14 @@
 			<div class="modal-actions">
 				<button
 					type="button"
-					class="btn-danger"
+					class="btn btn--danger"
 					onclick={handleConfirmReset}
 				>
 					[ reset ]
 				</button>
 				<button
 					type="button"
-					class="btn-retro modal-action--end"
+					class="btn btn--muted modal-action--end"
 					onclick={appState.closeModal}
 				>
 					[ cancel ]
@@ -354,6 +356,7 @@
 					<span class="settings-eq" aria-hidden="true">=</span>
 					<input
 						id="settings-username"
+						class="field field--full"
 						type="text"
 						bind:value={settingsUsername}
 						placeholder="user"
@@ -365,6 +368,7 @@
 					<span class="settings-eq" aria-hidden="true">=</span>
 					<input
 						id="settings-search-engine"
+						class="field field--full"
 						type="text"
 						bind:value={settingsSearchEngine}
 						placeholder="https://duckduckgo.com/?q="
@@ -377,6 +381,7 @@
 					<div class="settings-coords">
 						<input
 							id="settings-lat"
+							class="field field--full"
 							type="text"
 							inputmode="decimal"
 							placeholder="lat"
@@ -386,6 +391,7 @@
 						<span class="settings-eq" aria-hidden="true">,</span>
 						<input
 							id="settings-lon"
+							class="field field--full"
 							type="text"
 							inputmode="decimal"
 							placeholder="lon"
@@ -400,6 +406,7 @@
 					<span class="settings-eq" aria-hidden="true">=</span>
 					<textarea
 						id="settings-title-frames"
+						class="field-area field-area--compact"
 						rows="3"
 						placeholder="one frame per line"
 						bind:value={settingsTitleFrames}
@@ -407,11 +414,11 @@
 				</div>
 
 				<div class="modal-actions">
-					<button type="submit" class="btn-success">[ save ]</button>
+					<button type="submit" class="btn btn--success">[ save ]</button>
 					<button
 						type="button"
-						class="btn-danger"
-						class:btn-danger--confirm={confirmResetSettings}
+						class="btn btn--danger"
+						class:btn--confirm={confirmResetSettings}
 						onblur={() => (confirmResetSettings = false)}
 						onclick={handleResetSettings}
 					>
@@ -419,7 +426,7 @@
 					</button>
 					<button
 						type="button"
-						class="btn-retro modal-action--end"
+						class="btn btn--muted modal-action--end"
 						onclick={appState.closeModal}
 					>
 						[ cancel ]

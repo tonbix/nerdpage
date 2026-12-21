@@ -18,19 +18,19 @@
 		String(appState.searchQuery ?? "").trim().toLowerCase()
 	);
 
-	$effect(() => {
-		if (!appState.editMode) {
-			editingTarget = null;
-			confirmDeleteCat = null;
-			clearDrag();
-		}
-	});
+	function resetTransientState() {
+		editingTarget = null;
+		confirmDeleteCat = null;
+		confirmDeleteBookmark = false;
+		isInputFocused = false;
+		clearDrag();
+	}
 
 	$effect(() => {
-		if (appState.configVersion > 0) {
-			editingTarget = null;
-			confirmDeleteCat = null;
-			clearDrag();
+		const isEdit = appState.editMode;
+		const version = appState.configVersion;
+		if (!isEdit || version > 0) {
+			resetTransientState();
 		}
 	});
 
@@ -346,7 +346,7 @@
 			<div class="category-body">
 				<span class="category-prefix"><input
 						type="text"
-						class="inline-input inline-input--auto"
+						class="field field--inline field--auto"
 						size={Math.max(catName.length, 1)}
 						value={catName}
 						aria-label="Category name for {catName} (Alt+Up/Down to reorder)"
@@ -356,21 +356,21 @@
 					/><input
 						type="text"
 						inputmode="numeric"
-						class="inline-input inline-input--hue"
+						class="field field--inline field--hue"
 						value={cat.hue}
 						aria-label="Hue for {catName}"
 						oninput={(e) => handleInlineCategoryHueInput(catName, e)}
 						onchange={(e) => handleInlineCategoryHueCommit(catName, cat.hue, e)}
 					/><button
 						type="button"
-						class="inline-btn inline-btn--nsfw"
+						class="btn btn--inline btn--nsfw"
 						aria-pressed={Boolean(cat.nsfw)}
 						aria-label="Toggle NSFW for {catName}"
 						onclick={() => appState.updateCategory(catName, { nsfw: !cat.nsfw })}
 					>{cat.nsfw ? "[N*]" : "[n]"}</button><button
 						type="button"
-						class="inline-btn inline-btn--danger"
-						class:inline-btn--confirm={confirmDeleteCat === catName}
+						class="btn btn--inline btn--danger"
+						class:btn--confirm={confirmDeleteCat === catName}
 						aria-label={confirmDeleteCat === catName
 							? `Confirm delete category ${catName}`
 							: `Delete category ${catName}`}
@@ -380,7 +380,7 @@
 						onclick={() => handleDeleteCategoryClick(catName)}
 					>{confirmDeleteCat === catName ? "[x?]" : "[x]"}</button><span>=</span><span class="bracket">[</span></span>
 				<div class="links">
-					{#each cat.bookmarks as bm, bmIndex (`${bmIndex}-${bm.url}`)}
+					{#each cat.bookmarks as bm, bmIndex (bm)}
 						<button
 							type="button"
 							class="edit-bookmark-btn"
@@ -400,7 +400,7 @@
 					<span class="links-tail">
 						<button
 							type="button"
-							class="inline-btn"
+							class="btn btn--inline"
 							aria-label="Add link to {catName}"
 							onclick={() => openAddBookmark(catName)}
 						>[+]</button>
@@ -418,7 +418,7 @@
 						>
 							<input
 								type="text"
-								class="inline-input inline-input--name"
+								class="field field--inline field--name"
 								bind:value={editingTarget.name}
 								placeholder="name"
 								aria-label="Bookmark name"
@@ -426,36 +426,36 @@
 							/>
 							<input
 								type="text"
-								class="inline-input inline-input--url"
+								class="field field--inline field--url"
 								bind:value={editingTarget.url}
 								placeholder="https://..."
 								aria-label="Bookmark URL"
 							/>
 							<button
 								type="button"
-								class="inline-btn"
+								class="btn btn--inline"
 								disabled={editingTarget.index === 0}
 								aria-label="Move bookmark left"
 								onclick={() => handleShiftBookmark(-1)}
 							>[&lt;]</button>
 							<button
 								type="button"
-								class="inline-btn"
+								class="btn btn--inline"
 								disabled={editingTarget.index >= cat.bookmarks.length - 1}
 								aria-label="Move bookmark right"
 								onclick={() => handleShiftBookmark(1)}
 							>[&gt;]</button>
-							<button type="submit" class="inline-btn inline-btn--success">[ save ]</button>
+							<button type="submit" class="btn btn--inline btn--success">[ save ]</button>
 							<button
 								type="button"
-								class="inline-btn inline-btn--danger"
-								class:inline-btn--confirm={confirmDeleteBookmark}
+								class="btn btn--inline btn--danger"
+								class:btn--confirm={confirmDeleteBookmark}
 								onblur={() => (confirmDeleteBookmark = false)}
 								onclick={handleDeleteBookmark}
 							>
 								{confirmDeleteBookmark ? "[ del? ]" : "[ del ]"}
 							</button>
-							<button type="button" class="inline-btn" onclick={closeEditor}>
+							<button type="button" class="btn btn--inline" onclick={closeEditor}>
 								[ cancel ]
 							</button>
 						</form>
@@ -468,7 +468,7 @@
 						>
 							<input
 								type="text"
-								class="inline-input inline-input--name"
+								class="field field--inline field--name"
 								bind:value={editingTarget.name}
 								placeholder="name"
 								aria-label="New bookmark name"
@@ -476,13 +476,13 @@
 							/>
 							<input
 								type="text"
-								class="inline-input inline-input--url"
+								class="field field--inline field--url"
 								bind:value={editingTarget.url}
 								placeholder="https://..."
 								aria-label="New bookmark URL"
 							/>
-							<button type="submit" class="inline-btn inline-btn--success">[ add ]</button>
-							<button type="button" class="inline-btn" onclick={closeEditor}>
+							<button type="submit" class="btn btn--inline btn--success">[ add ]</button>
+							<button type="button" class="btn btn--inline" onclick={closeEditor}>
 								[ cancel ]
 							</button>
 						</form>
@@ -498,7 +498,7 @@
 			<div class="links">
 				<button
 					type="button"
-					class="inline-btn"
+					class="btn btn--inline"
 					aria-label="Add category"
 					onclick={openAddCategory}
 				>
@@ -515,7 +515,7 @@
 				>
 					<input
 						type="text"
-						class="inline-input inline-input--name"
+						class="field field--inline field--name"
 						bind:value={editingTarget.name}
 						placeholder="name"
 						aria-label="New category name"
@@ -524,22 +524,22 @@
 					<input
 						type="text"
 						inputmode="numeric"
-						class="inline-input inline-input--hue"
+						class="field field--inline field--hue"
 						bind:value={editingTarget.hue}
 						placeholder="160"
 						aria-label="New category hue"
 					/>
 					<button
 						type="button"
-						class="inline-btn inline-btn--nsfw"
+						class="btn btn--inline btn--nsfw"
 						aria-pressed={editingTarget.nsfw}
 						aria-label="Toggle NSFW"
 						onclick={() => (editingTarget.nsfw = !editingTarget.nsfw)}
 					>
 						{editingTarget.nsfw ? "[N*]" : "[n]"}
 					</button>
-					<button type="submit" class="inline-btn inline-btn--success">[ add ]</button>
-					<button type="button" class="inline-btn" onclick={closeEditor}>
+					<button type="submit" class="btn btn--inline btn--success">[ add ]</button>
+					<button type="button" class="btn btn--inline" onclick={closeEditor}>
 						[ cancel ]
 					</button>
 				</form>
@@ -571,7 +571,7 @@
 					{#if cat.bookmarks.length === 0}
 						<span class="bracket">]</span>
 					{:else}
-						{#each cat.bookmarks.slice(0, -1) as bm, bmIndex (`${bmIndex}-${bm.url}`)}
+						{#each cat.bookmarks.slice(0, -1) as bm (bm)}
 							<a
 								href={bm.url}
 								rel="noopener noreferrer"

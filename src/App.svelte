@@ -17,11 +17,7 @@
 
 	function handleGlobalKeydown(event) {
 		if (event.key === "Escape") {
-			if (appState.activeModal !== null) {
-				event.preventDefault();
-				appState.closeModal();
-				return;
-			}
+			if (appState.activeModal !== null) return;
 			if (isEditableTarget(document.activeElement)) {
 				if (document.activeElement.id === "search-input") {
 					appState.setSearchQuery("");
@@ -31,7 +27,7 @@
 			}
 			if (appState.editMode) {
 				event.preventDefault();
-				appState.toggleEditMode(false);
+				appState.discardEditMode();
 			}
 			return;
 		}
@@ -147,7 +143,8 @@
 	<button
 		type="button"
 		id="edit-mode-button"
-		class:footer-btn--success={appState.editMode}
+		class="btn btn--footer"
+		class:btn--success={appState.editMode}
 		aria-pressed={appState.editMode}
 		onclick={() => appState.toggleEditMode()}
 	>
@@ -157,35 +154,41 @@
 		<button
 			type="button"
 			id="discard-edit-button"
+			class="btn btn--footer"
 			onclick={() => appState.discardEditMode()}
 		>
 			[ cancel ]
 		</button>
+	{:else}
+		<button
+			type="button"
+			id="export-configuration-button"
+			class="btn btn--footer"
+			onclick={() => appState.openModal("export")}
+		>
+			[ export ]
+		</button>
+		<button
+			type="button"
+			id="import-configuration-button"
+			class="btn btn--footer"
+			onclick={() => appState.openModal("import")}
+		>
+			[ import ]
+		</button>
+		<button
+			type="button"
+			id="reset-configuration-button"
+			class="btn btn--footer"
+			onclick={() => appState.openModal("reset")}
+		>
+			[ reset ]
+		</button>
 	{/if}
 	<button
 		type="button"
-		id="export-configuration-button"
-		onclick={() => appState.openModal("export")}
-	>
-		[ export ]
-	</button>
-	<button
-		type="button"
-		id="import-configuration-button"
-		onclick={() => appState.openModal("import")}
-	>
-		[ import ]
-	</button>
-	<button
-		type="button"
-		id="reset-configuration-button"
-		onclick={() => appState.openModal("reset")}
-	>
-		[ reset ]
-	</button>
-	<button
-		type="button"
 		id="settings-button"
+		class="btn btn--footer"
 		onclick={() => appState.openModal("settings")}
 	>
 		[ settings ]
