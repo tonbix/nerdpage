@@ -147,19 +147,19 @@
 	<button
 		type="button"
 		id="edit-mode-button"
+		class:footer-btn--success={appState.editMode}
 		aria-pressed={appState.editMode}
 		onclick={() => appState.toggleEditMode()}
 	>
-		{appState.editMode ? "[ done ]" : "[ edit ]"}
+		{appState.editMode ? "[ save ]" : "[ edit ]"}
 	</button>
 	{#if appState.editMode}
 		<button
 			type="button"
 			id="discard-edit-button"
-			class="footer-btn--danger"
 			onclick={() => appState.discardEditMode()}
 		>
-			[ discard ]
+			[ cancel ]
 		</button>
 	{/if}
 	<button

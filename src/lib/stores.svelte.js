@@ -155,11 +155,15 @@ class AppState {
 			this.editSnapshot = JSON.parse(JSON.stringify(this.bookmarks));
 			this.searchQuery = "";
 		} else {
+			const hadChanges = this.hasUnsavedEditChanges();
 			if (!persistBookmarks(this.bookmarks)) {
 				this.spawnToast(0, "failed to save configuration");
 				return;
 			}
 			this.editSnapshot = null;
+			if (hadChanges) {
+				this.spawnToast(100, "changes saved");
+			}
 		}
 		this.editMode = nextMode;
 	};
@@ -167,13 +171,16 @@ class AppState {
 	discardEditMode = () => {
 		if (!this.editMode && !this.editSnapshot) return false;
 
+		const hadChanges = this.hasUnsavedEditChanges();
 		if (this.editSnapshot) {
 			this.bookmarks = this.editSnapshot;
 		}
 		this.editMode = false;
 		this.editSnapshot = null;
 		this.configVersion++;
-		this.spawnToast(100, "discarded");
+		if (hadChanges) {
+			this.spawnToast(100, "changes discarded");
+		}
 		return true;
 	};
 
@@ -527,7 +534,7 @@ class AppState {
 		this.editMode = false;
 		this.editSnapshot = null;
 		this.configVersion++;
-		this.spawnToast(100, "configuration reset");
+		this.spawnToast(100, "bookmarks reset");
 		return true;
 	};
 

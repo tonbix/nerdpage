@@ -4,6 +4,7 @@
 
 	let editingTarget = $state(null);
 	let confirmDeleteCat = $state(null);
+	let confirmDeleteBookmark = $state(false);
 	let isInputFocused = $state(false);
 	let dragPayload = $state(null);
 	let dragOverKey = $state(null);
@@ -47,6 +48,7 @@
 
 	function openEditBookmark(catName, index, bm) {
 		confirmDeleteCat = null;
+		confirmDeleteBookmark = false;
 		if (
 			editingTarget?.type === "bookmark" &&
 			editingTarget.catName === catName &&
@@ -94,6 +96,7 @@
 
 	function closeEditor() {
 		editingTarget = null;
+		confirmDeleteBookmark = false;
 	}
 
 	function handleEditorKeydown(event) {
@@ -168,8 +171,8 @@
 		}
 	}
 
-	function handleDeleteCategoryClick(catName, bookmarkCount) {
-		if (bookmarkCount > 0 && confirmDeleteCat !== catName) {
+	function handleDeleteCategoryClick(catName) {
+		if (confirmDeleteCat !== catName) {
 			confirmDeleteCat = catName;
 			return;
 		}
@@ -205,6 +208,11 @@
 
 	function handleDeleteBookmark() {
 		if (editingTarget?.type !== "bookmark") return;
+		if (!confirmDeleteBookmark) {
+			confirmDeleteBookmark = true;
+			return;
+		}
+		confirmDeleteBookmark = false;
 		if (appState.deleteBookmark(editingTarget.catName, editingTarget.index)) {
 			closeEditor();
 		}
@@ -369,7 +377,7 @@
 						onblur={() => {
 							if (confirmDeleteCat === catName) confirmDeleteCat = null;
 						}}
-						onclick={() => handleDeleteCategoryClick(catName, cat.bookmarks.length)}
+						onclick={() => handleDeleteCategoryClick(catName)}
 					>{confirmDeleteCat === catName ? "[x?]" : "[x]"}</button><span>=</span><span class="bracket">[</span></span>
 				<div class="links">
 					{#each cat.bookmarks as bm, bmIndex (`${bmIndex}-${bm.url}`)}
@@ -395,7 +403,7 @@
 							class="inline-btn"
 							aria-label="Add link to {catName}"
 							onclick={() => openAddBookmark(catName)}
-						>+</button>
+						>[+]</button>
 						<span class="bracket">]</span>
 					</span>
 				</div>
@@ -420,7 +428,7 @@
 								type="text"
 								class="inline-input inline-input--url"
 								bind:value={editingTarget.url}
-								placeholder="url"
+								placeholder="https://..."
 								aria-label="Bookmark URL"
 							/>
 							<button
@@ -437,16 +445,18 @@
 								aria-label="Move bookmark right"
 								onclick={() => handleShiftBookmark(1)}
 							>[&gt;]</button>
-							<button type="submit" class="inline-btn">[save]</button>
+							<button type="submit" class="inline-btn inline-btn--success">[ save ]</button>
 							<button
 								type="button"
 								class="inline-btn inline-btn--danger"
+								class:inline-btn--confirm={confirmDeleteBookmark}
+								onblur={() => (confirmDeleteBookmark = false)}
 								onclick={handleDeleteBookmark}
 							>
-								[del]
+								{confirmDeleteBookmark ? "[ del? ]" : "[ del ]"}
 							</button>
 							<button type="button" class="inline-btn" onclick={closeEditor}>
-								[esc]
+								[ cancel ]
 							</button>
 						</form>
 					{:else if editingTarget.type === "add-bookmark"}
@@ -471,9 +481,9 @@
 								placeholder="https://..."
 								aria-label="New bookmark URL"
 							/>
-							<button type="submit" class="inline-btn">[add]</button>
+							<button type="submit" class="inline-btn inline-btn--success">[ add ]</button>
 							<button type="button" class="inline-btn" onclick={closeEditor}>
-								[esc]
+								[ cancel ]
 							</button>
 						</form>
 					{/if}
@@ -492,7 +502,7 @@
 					aria-label="Add category"
 					onclick={openAddCategory}
 				>
-					+
+					[+]
 				</button>
 			</div>
 
@@ -528,9 +538,9 @@
 					>
 						{editingTarget.nsfw ? "[N*]" : "[n]"}
 					</button>
-					<button type="submit" class="inline-btn">[add]</button>
+					<button type="submit" class="inline-btn inline-btn--success">[ add ]</button>
 					<button type="button" class="inline-btn" onclick={closeEditor}>
-						[esc]
+						[ cancel ]
 					</button>
 				</form>
 			{/if}
